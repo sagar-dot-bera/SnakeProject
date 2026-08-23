@@ -85,14 +85,15 @@ void setColor(int color) {
 // ------------------------------------
 class Game {
 private:
-    Snake snake;
+    static const int SNAKE_COUNT = 1; // single source of truth for how many snakes exist
+    vector<Snake> snakes;
     Food food;
     int width, height;
     int score, highScore;
     bool gameOver;
 
 public:
-    Game(int w=25, int h=20) : snake(w/2, h/2), food(w, h), width(w), height(h) {
+    Game(int w=25, int h=20) : snakes(SNAKE_COUNT, Snake(w/2, h/2)), food(w, h), width(w), height(h) {
         score = 0; highScore = 0; gameOver = false;
     }
 
@@ -118,7 +119,7 @@ public:
             }
             else {
                 bool snakePart = false;
-                for (auto b : snake.getBody()) {
+                for (auto b : snakes[0].getBody()) {
                     if (b.first == x && b.second == y) {
                         setColor(2); // Green snake
                         cout << "O";
@@ -153,17 +154,17 @@ public:
             if (ch == 224) { // arrow keys
                 ch = _getch();
                 switch (ch) {
-                    case 72: snake.setDirection(UP); break;     // UP
-                    case 80: snake.setDirection(DOWN); break;   // DOWN
-                    case 75: snake.setDirection(LEFT); break;   // LEFT
-                    case 77: snake.setDirection(RIGHT); break;  // RIGHT
+                    case 72: snakes[0].setDirection(UP); break;     // UP
+                    case 80: snakes[0].setDirection(DOWN); break;   // DOWN
+                    case 75: snakes[0].setDirection(LEFT); break;   // LEFT
+                    case 77: snakes[0].setDirection(RIGHT); break;  // RIGHT
                 }
             } else {
                 switch (ch) {
-                    case 'a': case 'A': snake.setDirection(LEFT); break;
-                    case 'd': case 'D': snake.setDirection(RIGHT); break;
-                    case 'w': case 'W': snake.setDirection(UP); break;
-                    case 's': case 'S': snake.setDirection(DOWN); break;
+                    case 'a': case 'A': snakes[0].setDirection(LEFT); break;
+                    case 'd': case 'D': snakes[0].setDirection(RIGHT); break;
+                    case 'w': case 'W': snakes[0].setDirection(UP); break;
+                    case 's': case 'S': snakes[0].setDirection(DOWN); break;
                     case 'r': case 'R': if (gameOver) restart(); break;
                     case 'x': case 'X': gameOver = true; break;
                 }
@@ -174,26 +175,26 @@ public:
     void logic() {
         if (gameOver) return;
 
-        snake.move(); // always move
+        snakes[0].move(); // always move
 
         // Check if food eaten
-        if (snake.getHead() == food.getPos()) {
+        if (snakes[0].getHead() == food.getPos()) {
             score++;
             if (score > highScore) highScore = score;
-            food.spawn(snake.getBody());
-            snake.move(true);
+            food.spawn(snakes[0].getBody());
+            snakes[0].move(true);
         }
 
-        auto head = snake.getHead();
-        if (head.first <= 0 || head.first >= width-1 || head.second <= 0 || head.second >= height-1 || snake.hitSelf()) {
+        auto head = snakes[0].getHead();
+        if (head.first <= 0 || head.first >= width-1 || head.second <= 0 || head.second >= height-1 || snakes[0].hitSelf()) {
             gameOver = true;
         }
     }
 
     void restart() {
-        snake = Snake(width/2, height/2);
+        snakes.assign(SNAKE_COUNT, Snake(width/2, height/2));
         score = 0;
-        food.spawn(snake.getBody());
+        food.spawn(snakes[0].getBody());
         gameOver = false;
     }
 
