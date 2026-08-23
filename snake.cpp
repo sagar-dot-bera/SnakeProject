@@ -1,4 +1,5 @@
 #include <iostream>
+#include <string>
 #include <vector>
 #include <cstdlib>
 #include <ctime>
@@ -49,6 +50,12 @@ public:
             if(body[i]==head) return true;
         return false;
     }
+    bool hitOther(const vector<pair<int,int>>& otherBody) {
+        pair<int,int> head = body.front();
+        for (auto s : otherBody)
+            if (s == head) return true;
+        return false;
+    }
 };
 
 // ------------------------------------
@@ -85,16 +92,19 @@ void setColor(int color) {
 // ------------------------------------
 class Game {
 private:
-    static const int SNAKE_COUNT = 1; // single source of truth for how many snakes exist
+    static const int SNAKE_COUNT = 2; // single source of truth for how many snakes exist
     vector<Snake> snakes;
     Food food;
     int width, height;
-    int score, highScore;
+    int score1, score2;
     bool gameOver;
+    string loserMessage;
 
 public:
-    Game(int w=25, int h=20) : snakes(SNAKE_COUNT, Snake(w/2, h/2)), food(w, h), width(w), height(h) {
-        score = 0; highScore = 0; gameOver = false;
+    Game(int w=25, int h=20) : food(w, h), width(w), height(h) {
+        snakes.push_back(Snake(w/3, h/2));       // Player 1
+        snakes.push_back(Snake(2*w/3, h/2));     // Player 2
+        score1 = 0; score2 = 0; gameOver = false;
     }
 
     void clearScreen() {
@@ -121,10 +131,20 @@ public:
                 bool snakePart = false;
                 for (auto b : snakes[0].getBody()) {
                     if (b.first == x && b.second == y) {
-                        setColor(2); // Green snake
+                        setColor(2); // Green snake (Player 1)
                         cout << "O";
                         snakePart = true;
                         break;
+                    }
+                }
+                if (!snakePart) {
+                    for (auto b : snakes[1].getBody()) {
+                        if (b.first == x && b.second == y) {
+                            setColor(5); // Magenta snake (Player 2)
+                            cout << "X";
+                            snakePart = true;
+                            break;
+                        }
                     }
                 }
                 if (!snakePart) {
@@ -137,11 +157,13 @@ public:
     }
 
     // Scoreboard text
-    setColor(6); // Yellow
-    cout << "Score: " << score << "   High Score: " << highScore << endl;
+    setColor(2);
+    cout << "Player 1 Score: " << score1 << "   ";
+    setColor(5);
+    cout << "Player 2 Score: " << score2 << endl;
     if (gameOver) {
         setColor(4); // Red for Game Over
-        cout << "GAME OVER!  Press R to restart or X to exit.\n";
+        cout << "GAME OVER! " << loserMessage << "  Press R to restart or X to exit.\n";
     }
 
     	setColor(15); // Reset color to white
@@ -149,9 +171,9 @@ public:
 
 
     void input() {
-        if (_kbhit()) {
+        while (_kbhit()) {
             int ch = _getch();
-            if (ch == 224) { // arrow keys
+            if (ch == 224) { // arrow keys -> Player 1
                 ch = _getch();
                 switch (ch) {
                     case 72: snakes[0].setDirection(UP); break;     // UP
@@ -161,10 +183,10 @@ public:
                 }
             } else {
                 switch (ch) {
-                    case 'a': case 'A': snakes[0].setDirection(LEFT); break;
-                    case 'd': case 'D': snakes[0].setDirection(RIGHT); break;
-                    case 'w': case 'W': snakes[0].setDirection(UP); break;
-                    case 's': case 'S': snakes[0].setDirection(DOWN); break;
+                    case 'w': case 'W': snakes[1].setDirection(UP); break;    // Player 2
+                    case 's': case 'S': snakes[1].setDirection(DOWN); break;
+                    case 'a': case 'A': snakes[1].setDirection(LEFT); break;
+                    case 'd': case 'D': snakes[1].setDirection(RIGHT); break;
                     case 'r': case 'R': if (gameOver) restart(); break;
                     case 'x': case 'X': gameOver = true; break;
                 }
@@ -175,27 +197,43 @@ public:
     void logic() {
         if (gameOver) return;
 
-        snakes[0].move(); // always move
-
-        // Check if food eaten
+        snakes[0].move(); // Player 1 always moves
         if (snakes[0].getHead() == food.getPos()) {
-            score++;
-            if (score > highScore) highScore = score;
+            score1++;
             food.spawn(snakes[0].getBody());
             snakes[0].move(true);
         }
 
-        auto head = snakes[0].getHead();
-        if (head.first <= 0 || head.first >= width-1 || head.second <= 0 || head.second >= height-1 || snakes[0].hitSelf()) {
+        snakes[1].move(); // Player 2 always moves
+        if (snakes[1].getHead() == food.getPos()) {
+            score2++;
+            food.spawn(snakes[1].getBody());
+            snakes[1].move(true);
+        }
+
+        auto head1 = snakes[0].getHead();
+        auto head2 = snakes[1].getHead();
+        bool p1Lost = head1.first <= 0 || head1.first >= width-1 || head1.second <= 0 || head1.second >= height-1 ||
+                      snakes[0].hitSelf() || snakes[0].hitOther(snakes[1].getBody());
+        bool p2Lost = head2.first <= 0 || head2.first >= width-1 || head2.second <= 0 || head2.second >= height-1 ||
+                      snakes[1].hitSelf() || snakes[1].hitOther(snakes[0].getBody());
+
+        if (p1Lost || p2Lost) {
             gameOver = true;
+            if (p1Lost && p2Lost) loserMessage = "Both Player 1 and Player 2 lost!";
+            else if (p1Lost) loserMessage = "Player 1 lost!";
+            else loserMessage = "Player 2 lost!";
         }
     }
 
     void restart() {
-        snakes.assign(SNAKE_COUNT, Snake(width/2, height/2));
-        score = 0;
+        snakes.clear();
+        snakes.push_back(Snake(width/3, height/2));
+        snakes.push_back(Snake(2*width/3, height/2));
+        score1 = 0; score2 = 0;
         food.spawn(snakes[0].getBody());
         gameOver = false;
+        loserMessage = "";
     }
 
     void run() {
@@ -205,7 +243,7 @@ public:
     cout << "                        WELCOME TO SNAKE GAME\n";
     cout << "===================================================================\n";
     setColor(15);
-    cout << "Controls: W/A/S/D or Arrow Keys to move | R to restart | X to exit\n";
+    cout << "Player 1: Arrow Keys | Player 2: W/A/S/D | R to restart | X to exit\n";
     cout << "------------------------------------------------------------------\n";
     cout << "Press any key to start...";
     _getch();
